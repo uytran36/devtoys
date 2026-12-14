@@ -30,6 +30,131 @@
     "verbose costs buffers format vacuum analyze"
   ).split(/\s+/));
 
+  const JSON_TOKEN = /(\s+)|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|(true|false)|(null)|([\s\S])/yu;
+  const BRACKET_PAIRS = { "}": "{", "]": "[", ")": "(" };
+
+  function bracketTracker(opens) {
+    const stack = [];
+    return text => {
+      if (opens.includes(text)) {
+        stack.push(text);
+        return { type: "bracket", text, depth: stack.length - 1 };
+      }
+      if (stack.at(-1) === BRACKET_PAIRS[text]) {
+        stack.pop();
+        return { type: "bracket", text, depth: stack.length };
+      }
+      return { type: "bracket-unmatched", text, depth: stack.length };
+    };
+  }
+
+  // Unclosed strings run to the end of input; a trailing lone backslash stays inside.
+  function scanQuoted(source, start, quote, backslashEscapes, doubledQuotes) {
+    let i = start;
+    while (i < source.length) {
+      const char = source[i];
+      if (backslashEscapes && char === "\\") { i += 2; continue; }
+      if (char === quote) {
+        if (doubledQuotes && source[i + 1] === quote) { i += 2; continue; }
+        return i + 1;
+      }
+      i++;
+    }
+    return Math.min(i, source.length);
+  }
+
+  function tokenizeJSON(text) {
+    const source = String(text);
+    const tokens = [];
+    const bracket = bracketTracker("{[");
+    let i = 0;
+    while (i < source.length) {
+      if (source[i] === '"') {
+        const end = scanQuoted(source, i + 1, '"', true, false);
+        let next = end;
+        while (next < source.length && /\s/.test(source[next])) next++;
+        tokens.push({ type: source[next] === ":" ? "key" : "string", text: source.slice(i, end) });
+        i = end;
+        continue;
+      }
+      JSON_TOKEN.lastIndex = i;
+      const [token, space, number, boolean, nul] = JSON_TOKEN.exec(source);
+      i += token.length;
+      if (token.length === 1 && "{}[]".includes(token)) tokens.push(bracket(token));
+      else {
+        let type = "punctuation";
+        if (space) type = "whitespace";
+        else if (number) type = "number";
+        else if (boolean) type = "boolean";
+        else if (nul) type = "null";
+        tokens.push({ type, text: token });
+      }
+    }
+    return tokens;
+  }
+
+  const SQL_HIGHLIGHT = {
+    whitespace: /\s+/uy,
+    lineComment: /--[^\r\n]*/y,
+    quotePrefix: /(?:[eEbBxXnN]|[uU]&)?'|(?:[uU]&)?"/y,
+    dollar: /\$(?:[\p{L}_][\p{L}\p{N}_]*)?\$/uy,
+    parameter: /\$\d+/y,
+    number: /(?:0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|0[oO][0-7](?:_?[0-7])*|0[bB][01](?:_?[01])*|(?:\d(?:_?\d)*(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?)/y,
+    word: /[\p{L}_][\p{L}\p{M}\p{N}_$]*/uy,
+    operator: /(?:[+*<>=~!@#%^&|`?:]|-(?!-)|\/(?!\*))+/y,
+    other: /[\s\S]/uy,
+    blockComment: /\/\*|\*\//g
+  };
+
+  function highlightSQL(text) {
+    const source = String(text);
+    const tokens = [];
+    const bracket = bracketTracker("([");
+    const R = SQL_HIGHLIGHT;
+    let i = 0;
+    function match(regex) {
+      regex.lastIndex = i;
+      const found = regex.exec(source);
+      return found && found[0];
+    }
+    function push(type, end) {
+      tokens.push({ type, text: source.slice(i, end) });
+      i = end;
+    }
+    while (i < source.length) {
+      let found;
+      if ((found = match(R.whitespace))) push("whitespace", i + found.length);
+      else if ((found = match(R.lineComment))) push("comment", i + found.length);
+      else if (source.startsWith("/*", i)) {
+        let nesting = 1;
+        let end = source.length;
+        R.blockComment.lastIndex = i + 2;
+        let marker;
+        while ((marker = R.blockComment.exec(source))) {
+          nesting += marker[0] === "/*" ? 1 : -1;
+          if (!nesting) { end = marker.index + 2; break; }
+        }
+        push("comment", end);
+      } else if ((found = match(R.quotePrefix))) {
+        const quote = found.at(-1);
+        const end = scanQuoted(source, i + found.length, quote, /^[eE]'/.test(found), true);
+        push(quote === "'" ? "string" : "identifier", end);
+      } else if ((found = match(R.dollar))) {
+        const close = source.indexOf(found, i + found.length);
+        push("string", close < 0 ? source.length : close + found.length);
+      } else if ((found = match(R.parameter))) push("parameter", i + found.length);
+      else if ((found = match(R.number))) push("number", i + found.length);
+      else if ((found = match(R.word))) push(SQL_KEYWORDS.has(found.toLowerCase()) ? "keyword" : "word", i + found.length);
+      else if (source.startsWith("::", i) || source.startsWith(":=", i)) push("operator", i + 2);
+      else if ((found = match(R.operator))) push("operator", i + found.length);
+      else if ("()[]".includes(source[i])) {
+        tokens.push(bracket(source[i]));
+        i++;
+      } else push("punctuation", i + match(R.other).length);
+    }
+    return tokens;
+  }
+
   function tokenizeSQL(text) {
     const tokens = [];
     let i = 0;
@@ -286,6 +411,99 @@
     return result;
   }
 
+  function pairDiffRows(rows) {
+    const result = [];
+    let leftLine = 0;
+    let rightLine = 0;
+    let index = 0;
+    while (index < rows.length) {
+      const row = rows[index];
+      if (row.type === "same") {
+        result.push({
+          left: { line: ++leftLine, text: row.text, type: "same" },
+          right: { line: ++rightLine, text: row.text, type: "same" }
+        });
+        index++;
+        continue;
+      }
+      const removed = [];
+      const added = [];
+      while (index < rows.length && rows[index].type !== "same") {
+        const current = rows[index++];
+        if (current.type === "removed") removed.push({ line: ++leftLine, text: current.text, type: "removed" });
+        else added.push({ line: ++rightLine, text: current.text, type: "added" });
+      }
+      for (let k = 0; k < Math.max(removed.length, added.length); k++) {
+        result.push({ left: removed[k] || null, right: added[k] || null });
+      }
+    }
+    return result;
+  }
+
+  const WORD_DIFF_MAX_TOKENS = 500;
+  const WORD_DIFF_MAX_CHANGED = 0.6;
+
+  function tokenizeWords(text) {
+    const pattern = /[\p{L}\p{M}\p{N}_]+|\s+|[^]/gu;
+    const tokens = [];
+    let match;
+    while ((match = pattern.exec(text))) {
+      if (tokens.length === WORD_DIFF_MAX_TOKENS) return null;
+      tokens.push(match[0]);
+    }
+    return tokens;
+  }
+
+  function diffWords(before, after) {
+    const a = tokenizeWords(before);
+    const b = a && tokenizeWords(after);
+    if (!a || !b) return null;
+    let prefix = 0;
+    while (prefix < a.length && prefix < b.length && a[prefix] === b[prefix]) prefix++;
+    let suffix = 0;
+    while (suffix < a.length - prefix && suffix < b.length - prefix &&
+      a[a.length - suffix - 1] === b[b.length - suffix - 1]) suffix++;
+    const n = a.length - prefix - suffix;
+    const m = b.length - prefix - suffix;
+    const width = m + 1;
+    const matrix = new Uint16Array((n + 1) * width);
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        matrix[i * width + j] = a[i + prefix] === b[j + prefix]
+          ? matrix[(i + 1) * width + j + 1] + 1
+          : Math.max(matrix[(i + 1) * width + j], matrix[i * width + j + 1]);
+      }
+    }
+    const left = [];
+    const right = [];
+    let changedChars = 0;
+    const push = (side, text, changed) => {
+      if (changed) changedChars += text.length;
+      const last = side[side.length - 1];
+      if (last && last.changed === changed) last.text += text;
+      else side.push({ text, changed });
+    };
+    for (let k = 0; k < prefix; k++) {
+      push(left, a[k], false);
+      push(right, b[k], false);
+    }
+    let i = 0;
+    let j = 0;
+    while (i < n || j < m) {
+      if (i < n && j < m && a[i + prefix] === b[j + prefix]) {
+        push(left, a[i++ + prefix], false);
+        push(right, b[j++ + prefix], false);
+      } else if (i < n && (j === m || matrix[(i + 1) * width + j] >= matrix[i * width + j + 1])) {
+        push(left, a[i++ + prefix], true);
+      } else push(right, b[j++ + prefix], true);
+    }
+    for (let k = a.length - suffix; k < a.length; k++) push(left, a[k], false);
+    for (let k = b.length - suffix; k < b.length; k++) push(right, b[k], false);
+    const totalChars = before.length + after.length;
+    if (totalChars > 0 && changedChars / totalChars > WORD_DIFF_MAX_CHANGED) return null;
+    return { left, right };
+  }
+
   const HTML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" };
   const HTML_ESCAPE = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
@@ -310,7 +528,48 @@
     });
   }
 
-  const api = { formatJSON, tokenizeSQL, formatSQL, convertCase, compareTexts, transformEscape };
+  const DUMMY_WORDS = (
+    "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore " +
+    "magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo " +
+    "consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint " +
+    "occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum"
+  ).split(" ");
+  const DUMMY_SENTENCE_LENGTHS = [8, 12, 6, 10];
+  const DUMMY_SENTENCES_PER_PARAGRAPH = 4;
+  const MAX_DUMMY = 100000;
+
+  function buildDummyWords(count) {
+    let out = "";
+    let sentence = 0;
+    let inSentence = 0;
+    for (let i = 0; i < count; i++) {
+      const word = DUMMY_WORDS[i % DUMMY_WORDS.length];
+      out += inSentence === 0 ? word[0].toUpperCase() + word.slice(1) : word;
+      inSentence++;
+      if (inSentence === DUMMY_SENTENCE_LENGTHS[sentence % DUMMY_SENTENCE_LENGTHS.length] || i === count - 1) {
+        out += ".";
+        inSentence = 0;
+        sentence++;
+        if (i < count - 1) out += sentence % DUMMY_SENTENCES_PER_PARAGRAPH === 0 ? "\n\n" : " ";
+      } else {
+        out += " ";
+      }
+    }
+    return out;
+  }
+
+  function generateDummyText(unit, count) {
+    if (unit !== "words" && unit !== "chars") throw new Error("Đơn vị không hợp lệ. Chọn từ hoặc ký tự.");
+    if (!Number.isInteger(count) || count < 1 || count > MAX_DUMMY) {
+      throw new Error(`Số lượng phải là số nguyên từ 1 đến ${MAX_DUMMY.toLocaleString("vi-VN")}.`);
+    }
+    if (unit === "words") return buildDummyWords(count);
+    // Each word plus its separator is at least 3 characters, so ceil(count / 2) + 1 words always cover count.
+    const text = buildDummyWords(Math.ceil(count / 2) + 1).slice(0, count);
+    return /\s$/.test(text) ? text.slice(0, -1) + "." : text;
+  }
+
+  const api = { formatJSON, tokenizeJSON, tokenizeSQL, highlightSQL, formatSQL, convertCase, compareTexts, pairDiffRows, diffWords, transformEscape, generateDummyText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DevToys = Object.freeze(api);
 })(globalThis);

@@ -34,13 +34,14 @@
         <span>dev<span class="brand-light">toys</span><span class="brand-dot">.</span></span>
       </a>
       <div class="workspace-label"><span class="status-dot"></span> YOUR EVERYDAY TOOLKIT</div>
-      <div class="nav-label">WORKSPACE <span>05</span></div>
+      <div class="nav-label">WORKSPACE <span>06</span></div>
       <nav aria-label="Công cụ">
         <a href="#json" class="nav-item active" data-tool="json" aria-current="page"><svg><use href="#i-code"/></svg><span>JSON Formatter</span><span class="nav-indicator"></span></a>
         <a href="#sql" class="nav-item" data-tool="sql"><svg><use href="#i-database"/></svg><span>SQL Formatter</span><span class="mini-tag">PG</span></a>
         <a href="#compare" class="nav-item" data-tool="compare"><svg><use href="#i-compare"/></svg><span>Text Comparer</span></a>
         <a href="#convert" class="nav-item" data-tool="convert"><svg><use href="#i-type"/></svg><span>Convert Text</span></a>
         <a href="#escape" class="nav-item" data-tool="escape"><svg><use href="#i-escape"/></svg><span>Escape / Unescape</span></a>
+        <a href="#dummy" class="nav-item" data-tool="dummy"><svg><use href="#i-file"/></svg><span>Dummy Text</span></a>
       </nav>
       <div class="sidebar-bottom">
         <div class="privacy-card"><svg><use href="#i-shield"/></svg><strong>Dữ liệu ở lại với bạn.</strong><p>Mọi thao tác được xử lý ngay trên trình duyệt. Không tải lên máy chủ.</p><span><span class="status-dot"></span> 100% client-side</span></div>
@@ -64,24 +65,23 @@
 
         <section class="tool-panel" id="panel-json" aria-label="JSON Formatter">
           <div class="toolbar">
-            <div class="toolbar-group"><span class="setting-label">Thụt lề</span><select id="json-indent" aria-label="Thụt lề JSON"><option value="2">2 spaces</option><option value="4">4 spaces</option><option value="tab">Tab</option></select><span class="toolbar-divider"></span><span class="subtle-label">JSON chuẩn RFC 8259</span></div>
+            <div class="toolbar-group"><span class="setting-label">Thụt lề</span><select id="json-indent" aria-label="Thụt lề JSON"><option value="2">2 spaces</option><option value="4">4 spaces</option><option value="tab">Tab</option></select><label class="checkbox-label"><input id="json-minify" type="checkbox"> Minify</label><span class="toolbar-divider"></span><span class="subtle-label">JSON chuẩn RFC 8259</span></div>
             <button class="text-button" data-sample="json"><svg><use href="#i-file"/></svg>Dùng ví dụ</button>
           </div>
           <div class="editor-grid">
             <div class="editor-card">
               <div class="editor-header"><label for="json-input"><span class="editor-dot"></span> Đầu vào <span class="code-label">JSON</span></label><button class="icon-button" data-clear="json" aria-label="Xóa JSON" title="Xóa"><svg><use href="#i-trash"/></svg></button></div>
-              <textarea id="json-input" class="code-editor" spellcheck="false" placeholder='Dán JSON của bạn vào đây…&#10;&#10;{&quot;hello&quot;:&quot;world&quot;}'></textarea>
+              <div class="code-overlay"><pre class="code-editor code-highlight" data-lang="json" aria-hidden="true"></pre><textarea id="json-input" class="code-editor" data-lang="json" spellcheck="false" placeholder='Dán JSON của bạn vào đây…&#10;&#10;{&quot;hello&quot;:&quot;world&quot;}'></textarea></div>
               <div class="editor-footer"><span data-stats="json-input">0 ký tự · 0 dòng</span><span>UTF-8</span></div>
             </div>
             <div class="editor-card output-card">
-              <div class="editor-header"><label for="json-output"><span class="editor-dot accent"></span> Kết quả <span class="code-label">JSON</span></label><button class="text-button small" data-copy="json-output"><svg><use href="#i-copy"/></svg>Sao chép</button></div>
-              <textarea id="json-output" class="code-editor" spellcheck="false" readonly placeholder="JSON đã định dạng sẽ xuất hiện ở đây…"></textarea>
+              <div class="editor-header"><label id="json-output-label"><span class="editor-dot accent"></span> Kết quả <span class="code-label">JSON</span></label><button class="text-button small" data-copy="json-output"><svg><use href="#i-copy"/></svg>Sao chép</button></div>
+              <pre id="json-output" class="code-editor code-view" data-lang="json" tabindex="0" role="textbox" aria-readonly="true" aria-multiline="true" aria-labelledby="json-output-label" data-placeholder="JSON đã định dạng sẽ xuất hiện ở đây…"></pre>
               <div class="editor-footer"><span data-stats="json-output">0 ký tự · 0 dòng</span><span class="output-state" id="json-state">Chờ đầu vào</span></div>
             </div>
           </div>
-          <div class="action-bar"><div class="action-buttons"><button class="button primary" id="json-format"><svg><use href="#i-spark"/></svg>Format JSON <svg><use href="#i-arrow"/></svg></button><button class="button secondary" id="json-minify">Minify</button></div><span class="keyboard-hint"><kbd id="shortcut-key">Ctrl</kbd><kbd>↵</kbd> để định dạng</span></div>
           <div class="feedback" id="json-feedback" role="status" aria-live="polite"></div>
-          <div class="tip"><svg><use href="#i-spark"/></svg><p><strong>Một chút gọn gàng, nhiều sự rõ ràng.</strong> Kiểm tra cú pháp, định dạng hoặc rút gọn JSON chỉ với một thao tác.</p></div>
+          <div class="tip"><svg><use href="#i-spark"/></svg><p><strong>Một chút gọn gàng, nhiều sự rõ ràng.</strong> Kết quả được kiểm tra và định dạng ngay khi bạn gõ; bật Minify để rút gọn.</p></div>
         </section>
 
         <section class="tool-panel" id="panel-sql" aria-label="SQL Formatter" hidden>
@@ -90,10 +90,10 @@
             <button class="text-button" data-sample="sql"><svg><use href="#i-file"/></svg>Dùng ví dụ</button>
           </div>
           <div class="editor-grid">
-            <div class="editor-card"><div class="editor-header"><label for="sql-input"><span class="editor-dot"></span> Đầu vào <span class="code-label">SQL</span></label><button class="icon-button" data-clear="sql" aria-label="Xóa SQL"><svg><use href="#i-trash"/></svg></button></div><textarea id="sql-input" class="code-editor" spellcheck="false" placeholder="select id, name from users where active = true;"></textarea><div class="editor-footer"><span data-stats="sql-input">0 ký tự · 0 dòng</span><span>PostgreSQL</span></div></div>
-            <div class="editor-card output-card"><div class="editor-header"><label for="sql-output"><span class="editor-dot accent"></span> Kết quả <span class="code-label">SQL</span></label><button class="text-button small" data-copy="sql-output"><svg><use href="#i-copy"/></svg>Sao chép</button></div><textarea id="sql-output" class="code-editor" spellcheck="false" readonly placeholder="SQL đã định dạng sẽ xuất hiện ở đây…"></textarea><div class="editor-footer"><span data-stats="sql-output">0 ký tự · 0 dòng</span><span>Không thực thi truy vấn</span></div></div>
+            <div class="editor-card"><div class="editor-header"><label for="sql-input"><span class="editor-dot"></span> Đầu vào <span class="code-label">SQL</span></label><button class="icon-button" data-clear="sql" aria-label="Xóa SQL"><svg><use href="#i-trash"/></svg></button></div><div class="code-overlay"><pre class="code-editor code-highlight" data-lang="sql" aria-hidden="true"></pre><textarea id="sql-input" class="code-editor" data-lang="sql" spellcheck="false" placeholder="select id, name from users where active = true;"></textarea></div><div class="editor-footer"><span data-stats="sql-input">0 ký tự · 0 dòng</span><span>PostgreSQL</span></div></div>
+            <div class="editor-card output-card"><div class="editor-header"><label id="sql-output-label"><span class="editor-dot accent"></span> Kết quả <span class="code-label">SQL</span></label><button class="text-button small" data-copy="sql-output"><svg><use href="#i-copy"/></svg>Sao chép</button></div><pre id="sql-output" class="code-editor code-view" data-lang="sql" tabindex="0" role="textbox" aria-readonly="true" aria-multiline="true" aria-labelledby="sql-output-label" data-placeholder="SQL đã định dạng sẽ xuất hiện ở đây…"></pre><div class="editor-footer"><span data-stats="sql-output">0 ký tự · 0 dòng</span><span>Không thực thi truy vấn</span></div></div>
           </div>
-          <div class="action-bar"><button class="button primary" id="sql-format"><svg><use href="#i-spark"/></svg>Format SQL<svg><use href="#i-arrow"/></svg></button><span class="subtle-label">Hỗ trợ CTE, JOIN, chuỗi dollar-quoted và toán tử PostgreSQL</span></div>
+          <div class="action-bar"><span class="subtle-label">Hỗ trợ CTE, JOIN, chuỗi dollar-quoted và toán tử PostgreSQL</span></div>
           <div class="feedback" id="sql-feedback" role="status" aria-live="polite"></div>
           <div class="tip"><svg><use href="#i-shield"/></svg><p>Định dạng theo token, không phải trình kiểm tra cú pháp SQL. Nội dung chuỗi, tên được trích dẫn và comment được giữ nguyên.</p></div>
         </section>
@@ -106,7 +106,7 @@
           </div>
           <div class="action-bar"><div class="action-buttons"><button class="button primary" id="compare-run"><svg><use href="#i-compare"/></svg>So sánh văn bản</button><button class="button secondary" data-clear="compare">Xóa tất cả</button></div><span class="subtle-label">Phát hiện dòng thêm, xóa và giữ nguyên</span></div>
           <div class="feedback" id="compare-feedback" role="status" aria-live="polite"></div>
-          <div class="diff-card" id="diff-card" hidden><div class="editor-header"><strong>Kết quả so sánh</strong><div class="diff-summary" id="diff-summary"></div></div><div class="diff-scroll" tabindex="0" aria-label="Các dòng khác biệt"><table class="diff-table"><thead><tr><th scope="col">Cũ</th><th scope="col">Mới</th><th scope="col"><span class="sr-only">Thay đổi</span></th><th scope="col">Nội dung</th></tr></thead><tbody id="diff-body"></tbody></table></div></div>
+          <div class="diff-card" id="diff-card" hidden><div class="editor-header"><strong>Kết quả so sánh</strong><div class="diff-header-actions"><div class="diff-summary" id="diff-summary"></div><div class="diff-view-toggle" id="diff-view-toggle" role="group" aria-label="Kiểu hiển thị"><button type="button" data-diff-view="split" aria-pressed="true">Song song</button><button type="button" data-diff-view="unified" aria-pressed="false">Hợp nhất</button></div></div></div><div class="diff-scroll" tabindex="0" aria-label="Các dòng khác biệt"><table class="diff-table unified" id="diff-table"><thead><tr><th scope="col">Cũ</th><th scope="col">Mới</th><th scope="col"><span class="sr-only">Thay đổi</span></th><th scope="col">Nội dung</th></tr></thead><tbody id="diff-body"></tbody></table></div></div>
         </section>
 
         <section class="tool-panel" id="panel-convert" aria-label="Convert Text" hidden>
@@ -131,6 +131,13 @@
           <div class="action-bar"><div class="action-buttons"><button class="button primary" id="escape-run"><svg><use href="#i-escape"/></svg>Escape</button><button class="button secondary" id="unescape-run">Unescape</button><button class="text-button" id="escape-use-output">Dùng kết quả làm đầu vào <svg><use href="#i-arrow"/></svg></button></div></div>
           <div class="feedback" id="escape-feedback" role="status" aria-live="polite"></div>
           <div class="tip"><svg><use href="#i-code"/></svg><p id="escape-help">JSON string: escape nội dung chuỗi, không thêm cặp dấu ngoặc kép bên ngoài. Unescape nhận nội dung theo cùng quy ước.</p></div>
+        </section>
+
+        <section class="tool-panel" id="panel-dummy" aria-label="Dummy Text" hidden>
+          <div class="toolbar"><div class="toolbar-group"><label class="setting-label" for="dummy-unit">Tạo theo</label><select id="dummy-unit"><option value="words">Từ</option><option value="chars">Ký tự</option></select><span class="toolbar-divider"></span><label class="setting-label" for="dummy-count">Số lượng</label><input id="dummy-count" type="number" min="1" max="100000" step="1" value="50" inputmode="numeric"></div></div>
+          <div class="editor-card output-card"><div class="editor-header"><label for="dummy-output"><span class="editor-dot accent"></span> Kết quả <span class="code-label">LOREM IPSUM</span></label><button class="text-button small" data-copy="dummy-output"><svg><use href="#i-copy"/></svg>Sao chép</button></div><textarea id="dummy-output" class="code-editor" spellcheck="false" readonly placeholder="Văn bản mẫu sẽ xuất hiện ở đây…"></textarea><div class="editor-footer"><span data-stats="dummy-output">0 ký tự · 0 dòng</span><span>Lorem ipsum</span></div></div>
+          <div class="action-bar"><div class="action-buttons"><button class="button primary" id="dummy-run"><svg><use href="#i-spark"/></svg>Tạo văn bản</button></div><span class="subtle-label">Từ hoặc ký tự, từ 1 đến 100.000</span></div>
+          <div class="feedback" id="dummy-feedback" role="status" aria-live="polite"></div>
         </section>
 
         <footer class="page-footer"><span><svg><use href="#i-shield"/></svg>Không tài khoản. Không tracking. Chỉ có công cụ bạn cần.</span><span>Build something great<span class="brand-dot">.</span></span></footer>
